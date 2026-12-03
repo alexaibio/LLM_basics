@@ -2,7 +2,7 @@ import torch
 from torch.utils.data import Dataset
 from tokenizers import Tokenizer
 
-from AttentionAllYouNeed.a_model_manual.masks import causal_mask, padding_mask
+from AttentionAllYouNeed.a_model_manual.model import Transformer   # only for its static mask methods (manual convention)
 
 
 class BilingualDataset(Dataset):
@@ -104,10 +104,10 @@ class BilingualDataset(Dataset):
             "decoder_input": decoder_input,  # (seq_len)
 
             # encoder_mask: padding only: (1, 1, seq_len),  [[[1, 1, 1, 1, 0, 0]]]
-            "encoder_mask": padding_mask(encoder_input, self.pad_token),
+            "encoder_mask": Transformer.padding_mask(encoder_input, self.pad_token),
 
             # decoder_mask_combined: padding AND causal: (1, 1, seq_len) & (1, seq_len, seq_len) -> (1, seq_len, seq_len)
-            "decoder_mask_combined": padding_mask(decoder_input, self.pad_token) & causal_mask(decoder_input.size(0), decoder_input.device),
+            "decoder_mask_combined": Transformer.padding_mask(decoder_input, self.pad_token) & Transformer.causal_mask(decoder_input.size(0), decoder_input.device),
             "label": label,                 # (seq_len)
             "src_text": src_text,
             "tgt_text": tgt_text,

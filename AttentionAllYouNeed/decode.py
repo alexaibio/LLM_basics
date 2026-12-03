@@ -1,14 +1,16 @@
+# Decoding shared by both models (a_model_manual and b_model_pytorch).
+# The masks are only passed on to the model, never inspected here, so the mask convention does not matter:
+#   - source mask: built by the caller with the model's own masks.padding_mask
+#   - causal mask: built by model.causal_mask()
 import torch
+import torch.nn as nn
 from tokenizers import Tokenizer
-
-from AttentionAllYouNeed.a_model_manual.masks import causal_mask
-from AttentionAllYouNeed.a_model_manual.model import Transformer
 
 
 def greedy_decode(
-        model: Transformer,
+        model: nn.Module,               # a_model_manual or b_model_pytorch Transformer
         source: torch.Tensor,           # (1, seq_len)
-        src_attn_mask: torch.Tensor,    # (1, 1, seq_len)
+        src_attn_mask: torch.Tensor,    # manual: (1, 1, 1, seq_len), 1 = attend; pytorch: (1, seq_len), True = [PAD]
         tokenizer_tgt: Tokenizer,
         max_len: int,
         device: torch.device,
@@ -31,7 +33,7 @@ def greedy_decode(
 
     while decoder_input.size(1) < max_len:
         # build causal mask for target: we dont want decoder to see future tokens
-        decoder_mask = causal_mask(decoder_input.size(1), device)
+        decoder_mask = model.causal_mask(decoder_input.size(1), device)   # each model builds its own convention
 
         # calculate output
         out = model.decode(encoder_output, src_attn_mask, decoder_input, decoder_mask)
@@ -53,9 +55,9 @@ def greedy_decode(
 
 
 def beam_search_decode(
-        model: Transformer,
+        model: nn.Module,               # a_model_manual or b_model_pytorch Transformer
         source: torch.Tensor,           # (1, seq_len)
-        source_mask: torch.Tensor,      # (1, 1, seq_len)
+        source_mask: torch.Tensor,      # manual: (1, 1, 1, seq_len), 1 = attend; pytorch: (1, seq_len), True = [PAD]
         tokenizer_tgt: Tokenizer,
         max_len: int,
         device: torch.device,
@@ -89,7 +91,7 @@ def beam_search_decode(
                 continue
 
             # Build the candidate's mask
-            candidate_mask = causal_mask(candidate.size(1), device)
+            candidate_mask = model.causal_mask(candidate.size(1), device)   # each model builds its own convention
             # calculate output
             out = model.decode(encoder_output, source_mask, candidate, candidate_mask)
             # get next token log-probabilities: logits are raw scores, log_softmax normalizes them per step

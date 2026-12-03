@@ -1,6 +1,6 @@
 # The same Transformer as a_model_manual, but built from PyTorch primitives (torch.nn).
 # Same structure as a_model_manual/model.py:
-#   build_transformer(config, src_vocab_size, tgt_vocab_size) -> model with .encode() / .decode() / .project()
+#   Transformer(config, src_vocab_size, tgt_vocab_size) -> model with .encode() / .decode() / .project()
 # but it takes masks in the PyTorch convention (used by train_pytorch.py):
 #   True = blocked, False = allowed        (a_model_manual: 1 = allowed, 0 = blocked)
 #   - key padding masks (B, S): True where the token is [PAD]
@@ -105,6 +105,14 @@ class Transformer(nn.Module):
         # 6 - Projection to vocabulary scores (logits)
         self.projection_layer = nn.Linear(d_model, tgt_vocab_size)
 
+        # 7 - Initialize the parameters
+        # Xavier init for all weight matrices (same as manual).
+        # Also needed because nn.TransformerEncoder/Decoder deep-copy one layer N times,
+        # so all N layers would otherwise start with identical weights.
+        for p in self.parameters():
+            if p.dim() > 1:
+                nn.init.xavier_uniform_(p)
+
     def encode(self, src: torch.Tensor, src_key_padding_mask: torch.Tensor) -> torch.Tensor:
         # src: token ids (B, S); src_key_padding_mask: (B, S), True = [PAD]
         x = self.src_pos(self.src_embed(src))                                      # (B, S, d_model)
@@ -128,17 +136,18 @@ class Transformer(nn.Module):
         # (B, L, d_model) --> (B, L, vocab_size)
         return self.projection_layer(x)
 
+    ###### MASKS in the PyTorch convention: True = blocked, False = allowed
+    # (INVERTED compared to a_model_manual, where 1 = allowed)
+    # staticmethod: no model instance needed; the shared decode.py calls model.causal_mask(...)
 
-##################################################################
+    @staticmethod
+    def padding_mask(tokens: torch.Tensor, pad_idx: int) -> torch.Tensor:
+        # (B, S) token ids --> (B, S) bool, True = [PAD] (attention ignores these keys)
+        return tokens == pad_idx
 
-def build_transformer_pytorch(config: dict, src_vocab_size: int, tgt_vocab_size: int) -> Transformer:
-    transformer = Transformer(config, src_vocab_size, tgt_vocab_size)
-
-    # Initialize the parameters (same as manual).
-    # Also needed because nn.TransformerEncoder/Decoder deep-copy one layer N times,
-    # so all N layers would otherwise start with identical weights.
-    for p in transformer.parameters():
-        if p.dim() > 1:
-            nn.init.xavier_uniform_(p)
-
-    return transformer
+    @staticmethod
+    def causal_mask(size: int, device) -> torch.Tensor:
+        # (L, L) bool, True above the diagonal = future positions (blocked)
+        # same as manual causal_mask, but inverted: there 1 = allowed
+        # built-in alternative: nn.Transformer.generate_square_subsequent_mask(size) - float, -inf = blocked
+        return torch.triu(torch.ones(size, size, dtype=torch.bool, device=device), diagonal=1)

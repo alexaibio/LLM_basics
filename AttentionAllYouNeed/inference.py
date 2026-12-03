@@ -1,7 +1,7 @@
 """
 Inference (decoding):
-    - translate_manual()  - a_model_manual  (greedy or beam search)
-    - translate_pytorch() - b_model_pytorch (greedy)
+    - translate(sentence, model_type="manual",  method="greedy" | "beam") - a_model_manual
+    - translate(sentence, model_type="pytorch", method="greedy")          - b_model_pytorch (no beam search yet)
 
 Run from the repo root:
     uv run python -m AttentionAllYouNeed.inference
@@ -11,6 +11,7 @@ from datasets import load_dataset
 from tokenizers import Tokenizer
 
 from AttentionAllYouNeed.config import get_config, get_model_folder, latest_weights_file_path
+from AttentionAllYouNeed.decode import greedy_decode, beam_search_decode   # shared by both models
 
 
 ################################################
@@ -73,29 +74,37 @@ def print_header(title: str, sentence: str, label: str) -> None:
 
 
 ################################################
-#### Model-specific translate functions
+#### Translate (manual or pytorch model)
 ################################################
 
-def translate_manual(sentence: str | int, method: str = "greedy") -> str:
-    from AttentionAllYouNeed.a_model_manual.model import build_transformer_manual
-    from AttentionAllYouNeed.a_model_manual.masks import padding_mask
-    from AttentionAllYouNeed.a_model_manual.decode import greedy_decode, beam_search_decode
-
+def translate(sentence: str | int, model_type: str = "manual", method: str = "greedy") -> str:
     config = get_config()
-    config['model_folder'] = f"{config['model_folder']}/manual"     # same as train_manual.py
-    device = get_device()
 
+    # Preset: manual vs putorch inmplementation and greedy/beam
+    if model_type == "manual":
+        from AttentionAllYouNeed.a_model_manual.model import Transformer
+        config['model_folder'] = f"{config['model_folder']}/manual"     # same as train_manual.py
+    elif model_type == "pytorch":
+        from AttentionAllYouNeed.b_model_pytorch.model import Transformer
+        config['model_folder'] = f"{config['model_folder']}/pytorch"    # same as train_pytorch.py
+        config['model_basename'] = 'pytorch_transl_model_'              # same as train_pytorch.py
+    else:
+        raise ValueError(f"Unknown model_type: {model_type!r}, use 'manual' or 'pytorch'")
+
+    device = get_device()
     tokenizer_src, tokenizer_tgt = load_tokenizers(config)
-    model = build_transformer_manual(config, tokenizer_src.get_vocab_size(), tokenizer_tgt.get_vocab_size()).to(device)
+    model = Transformer(config, tokenizer_src.get_vocab_size(), tokenizer_tgt.get_vocab_size()).to(device)
     load_checkpoint(model, config, device)
 
-    # DECODING loop
+    # DECODING loop (translation)
     sentence, label = get_sentence(sentence, config)
     with torch.no_grad():
-        source = prepare_source(sentence, tokenizer_src, config['seq_len'], device)    # (1, seq_len)
-        source_mask = padding_mask(source[0], tokenizer_src.token_to_id('[PAD]'))      # (1, 1, seq_len), 1 = allowed
+        source = prepare_source(sentence, tokenizer_src, config['seq_len'], device)
+        # manual:  (1, 1, 1, seq_len); 1 = attend (broadcasts over heads and query positions)
+        # pytorch: (1, seq_len),       True = [PAD]
+        source_mask = model.padding_mask(source, tokenizer_src.token_to_id('[PAD]'))   # each model builds its own convention
 
-        print_header(f"manual, {method}", sentence, label)
+        print_header(f"{model_type}, {method}", sentence, label)
         if method == "greedy":
             model_out = greedy_decode(model, source, source_mask, tokenizer_tgt, config['seq_len'], device, verbose=True)
             print()
@@ -108,42 +117,10 @@ def translate_manual(sentence: str | int, method: str = "greedy") -> str:
     return tokenizer_tgt.decode(model_out.tolist())
 
 
-def translate_pytorch(sentence: str | int) -> str:
-    from AttentionAllYouNeed.b_model_pytorch.model import build_transformer_pytorch     # different from manual: b_model_pytorch
-    from AttentionAllYouNeed.b_model_pytorch.decode import greedy_decode        # different from manual: b_model_pytorch, no beam search
-    from AttentionAllYouNeed.b_model_pytorch.masks import padding_mask          # different from manual: b_model_pytorch, True = [PAD]
-
-    config = get_config()
-    config['model_folder'] = f"{config['model_folder']}/pytorch"    # different from manual: same as train_pytorch.py
-    config['model_basename'] = 'pytorch_transl_model_'              # different from manual: same as train_pytorch.py
-    device = get_device()
-
-    tokenizer_src, tokenizer_tgt = load_tokenizers(config)
-    model = build_transformer_pytorch(config, tokenizer_src.get_vocab_size(), tokenizer_tgt.get_vocab_size()).to(device)
-    load_checkpoint(model, config, device)
-
-    # DECODING Loop
-    sentence, label = get_sentence(sentence, config)
-    with torch.no_grad():
-        source = prepare_source(sentence, tokenizer_src, config['seq_len'], device)                 # (1, seq_len)
-
-        # set TRUE to positions with numbers correspondent to PAD
-        # Note that masking is different in manual and pytorch implementatio
-        #  - manual: 1 = attend, 0 = blocked, (1, 1, seq_len)
-        #  - pytorch: True = blocked ([PAD]), False = attend, (1, seq_len) = (B, S)
-        src_pad_mask = padding_mask(source, tokenizer_src.token_to_id('[PAD]'))                       # different from manual: (1, seq_len), True = [PAD]
-
-        print_header("pytorch, greedy", sentence, label)                                              # different from manual: title
-        model_out = greedy_decode(model, source, src_pad_mask, tokenizer_tgt, config['seq_len'], device)   # different from manual: PyTorch mask, no verbose
-        print(tokenizer_tgt.decode(model_out.tolist()))                                               # different from manual: prints at the end, not word by word
-
-    return tokenizer_tgt.decode(model_out.tolist())
-
-
 if __name__ == "__main__":
     test_sentence = "Who is Levin?"
 
-    translate_manual(test_sentence, method="greedy")
-    translate_manual(test_sentence, method="beam")
+    translate(test_sentence, model_type="manual", method="greedy")
+    translate(test_sentence, model_type="manual", method="beam")
 
-    translate_pytorch(test_sentence)
+    translate(test_sentence, model_type="pytorch", method="greedy")

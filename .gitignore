@@ -1,5 +1,6 @@
 # project specific
 AttentionAllYouNeed/model_saved
+AttentionAllYouNeed/runs
 tokenizer_*.json
 
 

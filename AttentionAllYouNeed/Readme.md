@@ -138,28 +138,58 @@ Metrics:
 
 
 ## Inference
-The general way to translate (decode) is as follows
- - Encoder - run once and build an internal representation of an input sentence
- - Decoder - run many times (always uses output from encoder), generate next token based on previous till the EOS.
+The general, the translation (decoding) is going as follows:
+ - Encoder - runs once and builds an internal representation of an input sentence
+ - Decoder - runs many times (always uses the same output from encoder), generates the next token based on previous one (till the EOS).
    - Masked Self-Attention — смотрит на уже сгенерированные токены, не заглядывая в будущее.
    - Cross-Attention — обращается к выходу Encoder, чтобы учитывать исходное предложение.
-   - NOTE: no KV cache here, на каждом шаге Decoder может заново обрабатывать всю предыдущую последовательность
+   - NOTE: no KV cache here, на каждом шаге Decoder должен заново обрабатывать всю предыдущую последовательность
 
 
 Decoding can be done in several ways (see `decode.py`)
- - `greedy_decode()` - a simplest way when next token is just a token with highers probability
- - `beam_search_decode()` - a more complicated method
+ - `greedy_decode()` - a simplest way, the next token selected as one with highers probability
+ - `beam_search_decode()` - a more complicated method, uses several tokens
      
 run `translate(sentence: str, method: str)` to start translation/decoding
 
 
 # Option B: with PyTorch primitives
 
-Here is how pytorch makes it easier:
-Decoding:
-- masks are different
-    - manual: 1 = attend, 0 = blocked :: (1, 1, seq_len) , Consumed by attention()
-    - pytorch: True = blocked ([PAD]), False = attend :: (1, seq_len) = (B, S), consumed by nn.MultiheadAttention(key_padding_mask=...)
-    - 
-    - 
+Fortunately, pytorch contains fully implemented Transformer replicating "Attention is all you need" article.
+
+PyTorch has nn.Transformer, which implements the encoder–decoder core of "Attention Is All You Need". 
+Token embeddings, positional encoding and the output projection still have to be added separately.
+▎ Here I build the model from the lower-level blocks instead: nn.TransformerEncoderLayer /
+▎ nn.TransformerEncoder and nn.TransformerDecoderLayer / nn.TransformerDecoder. The same blocks can build
+▎ other architectures too. An encoder-only model (BERT-style) uses just the encoder blocks. A decoder-only
+▎ model (GPT-style) uses nn.TransformerEncoderLayer plus a causal mask, because nn.TransformerDecoderLayer
+▎ always includes cross-attention to an encoder.
+▎
+▎ nn.Transformer is convenient for classic encoder–decoder tasks such as translation. Modern LLMs usually
+▎ write their own blocks (RoPE, RMSNorm, SwiGLU, KV cache), often on top of F.scaled_dot_product_attention.
+
+Here is where b_model_pytorch replaces your manual code with PyTorch built-ins:
+
+  ┌─────┬───────────────────────────────────────────┬───────────────────────────────────────────────────────┐
+  │  #  │          Manual (a_model_manual)          │               PyTorch (b_model_pytorch)               │
+  ├─────┼───────────────────────────────────────────┼───────────────────────────────────────────────────────┤
+  │ 1   │ MultiHeadAttentionBlock                   │ nn.MultiheadAttention, F.scaled_dot_product_attention │
+  ├─────┼───────────────────────────────────────────┼───────────────────────────────────────────────────────┤
+  │ 2   │ FeedForwardBlock                          │ built into nn.TransformerEncoderLayer / DecoderLayer  │
+  │     │                                           │ (dim_feedforward, activation='relu')                  │
+  ├─────┼───────────────────────────────────────────┼───────────────────────────────────────────────────────┤
+  │ 3   │ ResidualConnection                        │ built into the layers (norm_first=True)               │
+  ├─────┼───────────────────────────────────────────┼───────────────────────────────────────────────────────┤
+  │ 4   │ NormalizationLayer                        │ nn.LayerNorm                                          │
+  ├─────┼───────────────────────────────────────────┼───────────────────────────────────────────────────────┤
+  │ 5   │ EncoderBlock                              │ nn.TransformerEncoderLayer                            │
+  ├─────┼───────────────────────────────────────────┼───────────────────────────────────────────────────────┤
+  │ 6   │ DecoderBlock                              │ nn.TransformerDecoderLayer                            │
+  ├─────┼───────────────────────────────────────────┼───────────────────────────────────────────────────────┤
+  │ 7   │ Encoder / Decoder (ModuleList loop +      │ nn.TransformerEncoder / nn.TransformerDecoder         │
+  │     │ final norm)                               │ (num_layers=N, norm=nn.LayerNorm)                     │
+  ├─────┼───────────────────────────────────────────┼───────────────────────────────────────────────────────┤
+  │ 8   │ ProjectionLayer                           │ nn.Linear                                             │
+  └─────┴───────────────────────────────────────────┴───────────────────────────────────────────────────────┘
+
        

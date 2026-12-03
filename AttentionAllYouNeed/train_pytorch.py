@@ -13,9 +13,8 @@ import torchmetrics
 from torch.utils.tensorboard import SummaryWriter
 from tqdm import tqdm
 
-from AttentionAllYouNeed.b_model_pytorch.model import build_transformer_pytorch
-from AttentionAllYouNeed.b_model_pytorch.decode import greedy_decode
-from AttentionAllYouNeed.b_model_pytorch.masks import causal_mask, padding_mask
+from AttentionAllYouNeed.b_model_pytorch.model import Transformer
+from AttentionAllYouNeed.decode import greedy_decode
 from AttentionAllYouNeed.config import get_config, get_model_folder, get_weights_file_path, latest_weights_file_path
 from AttentionAllYouNeed.dataset.build_dataset import get_ds
 from AttentionAllYouNeed.utils import vizualize_model_by_keys
@@ -34,7 +33,7 @@ def train_model(config):
 
     # transform text corpus into datasets with encoder_input, decoder_input tensors
     train_dataloader, val_dataloader, tokenizer_src, tokenizer_tgt = get_ds(config)
-    model = build_transformer_pytorch(config, tokenizer_src.get_vocab_size(), tokenizer_tgt.get_vocab_size()).to(device)
+    model = Transformer(config, tokenizer_src.get_vocab_size(), tokenizer_tgt.get_vocab_size()).to(device)
     src_pad_idx = tokenizer_src.token_to_id('[PAD]')
     tgt_pad_idx = tokenizer_tgt.token_to_id('[PAD]')
 
@@ -74,9 +73,9 @@ def train_model(config):
             decoder_input = batch['decoder_input'].to(device)       # (B, seq_len)
 
             # masks in PyTorch convention (the dataset's encoder_mask / decoder_mask_combined are not used)
-            src_pad_mask = padding_mask(encoder_input, src_pad_idx)   # (B, seq_len)
-            tgt_pad_mask = padding_mask(decoder_input, tgt_pad_idx)   # (B, seq_len)
-            tgt_mask = causal_mask(decoder_input.size(1), device)     # (seq_len, seq_len)
+            src_pad_mask = model.padding_mask(encoder_input, src_pad_idx)   # (B, seq_len)
+            tgt_pad_mask = model.padding_mask(decoder_input, tgt_pad_idx)   # (B, seq_len)
+            tgt_mask = model.causal_mask(decoder_input.size(1), device)     # (seq_len, seq_len)
 
             # FORWARD pass: run the tensors through the encoder, decoder and the projection layer
             encoder_output = model.encode(encoder_input, src_pad_mask)                                  # (B, seq_len, d_model)
@@ -144,7 +143,7 @@ def _run_validation(
             encoder_input = batch["encoder_input"].to(device)   # (1, seq_len)
             assert encoder_input.size(0) == 1, "Batch size must be 1 for validation"
 
-            model_out = greedy_decode(model, encoder_input, padding_mask(encoder_input, src_pad_idx), tokenizer_tgt, max_len, device)
+            model_out = greedy_decode(model, encoder_input, model.padding_mask(encoder_input, src_pad_idx), tokenizer_tgt, max_len, device)
 
             source_text = batch["src_text"][0]
             target_text = batch["tgt_text"][0]
