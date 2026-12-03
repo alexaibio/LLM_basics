@@ -14,6 +14,7 @@ dependencies = [
     "datasets>=3.0",      # HF datasets: load_dataset('opus_books', 'en-ru')
     "tokenizers>=0.20",   # HF tokenizers: WordLevel tokenizer
     "tensorboard>=2.17",  # backend for torch.utils.tensorboard.SummaryWriter
+    "transformers>=4.46,<5",  # <5: transformers 5.x needs torch >= 2.6, conda base has torch 2.5
 ]
 
 [tool.uv]

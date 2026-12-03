@@ -1,7 +1,9 @@
 """
 Inference (decoding):
-    - translate(sentence, model_type="manual",  method="greedy" | "beam") - a_model_manual
-    - translate(sentence, model_type="pytorch", method="greedy")          - b_model_pytorch (no beam search yet)
+    - translate(sentence, model_type="manual" | "pytorch" | "hf", method="greedy" | "beam")
+        manual  - a_model_manual,  decoding with decode.py
+        pytorch - b_model_pytorch, decoding with decode.py
+        hf      - c_model_hf,      decoding with model.generate()
 
 Run from the repo root:
     uv run python -m AttentionAllYouNeed.inference
@@ -88,8 +90,12 @@ def translate(sentence: str | int, model_type: str = "manual", method: str = "gr
         from AttentionAllYouNeed.b_model_pytorch.model import Transformer
         config['model_folder'] = f"{config['model_folder']}/pytorch"    # same as train_pytorch.py
         config['model_basename'] = 'pytorch_transl_model_'              # same as train_pytorch.py
+    elif model_type == "hf":
+        from AttentionAllYouNeed.c_model_hf.model import Transformer
+        config['model_folder'] = f"{config['model_folder']}/hf"         # same as train_hf.py
+        config['model_basename'] = 'hf_transl_model_'                   # same as train_hf.py
     else:
-        raise ValueError(f"Unknown model_type: {model_type!r}, use 'manual' or 'pytorch'")
+        raise ValueError(f"Unknown model_type: {model_type!r}, use 'manual', 'pytorch' or 'hf'")
 
     device = get_device()
     tokenizer_src, tokenizer_tgt = load_tokenizers(config)
@@ -102,10 +108,21 @@ def translate(sentence: str | int, model_type: str = "manual", method: str = "gr
         source = prepare_source(sentence, tokenizer_src, config['seq_len'], device)
         # manual:  (1, 1, 1, seq_len); 1 = attend (broadcasts over heads and query positions)
         # pytorch: (1, seq_len),       True = [PAD]
+        # hf:      (1, seq_len),       1 = attend
         source_mask = model.padding_mask(source, tokenizer_src.token_to_id('[PAD]'))   # each model builds its own convention
 
         print_header(f"{model_type}, {method}", sentence, label)
-        if method == "greedy":
+        if model_type == "hf":
+            if method not in ("greedy", "beam"):
+                raise ValueError(f"Unknown method: {method!r}, use 'greedy' or 'beam'")
+            # HF generation instead of decode.py: num_beams=1 = greedy, 3 = beam search (same beam_size as decode.py)
+            # prints the whole translation at the end (no word-by-word output)
+            model_out = model.generate(
+                input_ids=source, attention_mask=source_mask, max_length=config['seq_len'],
+                num_beams=1 if method == "greedy" else 3, do_sample=False,
+            )[0]   # (generated_len,): remove the batch dimension
+            print(tokenizer_tgt.decode(model_out.tolist()))
+        elif method == "greedy":
             model_out = greedy_decode(model, source, source_mask, tokenizer_tgt, config['seq_len'], device, verbose=True)
             print()
         elif method == "beam":
@@ -124,3 +141,6 @@ if __name__ == "__main__":
     translate(test_sentence, model_type="manual", method="beam")
 
     translate(test_sentence, model_type="pytorch", method="greedy")
+
+    translate(test_sentence, model_type="hf", method="greedy")
+    translate(test_sentence, model_type="hf", method="beam")

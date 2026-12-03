@@ -22,7 +22,7 @@ Run:
 ```bash
 cd AttentionAllYouNeed
 uv run python train_manual.py
-uv run pyhton inference_manual.py
+uv run pyhton inference.py
 ```
 
 To run a tensorboard:
