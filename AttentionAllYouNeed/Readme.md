@@ -69,7 +69,7 @@ Here is where b_model_pytorch replaces our manual code with PyTorch built-ins:
 
 ```       
 
-## Option C:
+## Option C: just dounload it from Hugging Face and train
 Load the model from HF without weights, so it is possible to train it from the scratch.
 
 
