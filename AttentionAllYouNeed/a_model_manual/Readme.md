@@ -23,8 +23,8 @@
 ## Model
 ### Variables
 - `d_model` - embeddings size
-- `h` - number of head of attention
-- `vocab_size` - vocabulary size for both languages (around 15,178 Russian tokens and a bit smaller amount for English tokens)
+- `h` - number of attention heads
+- `vocab_size` - vocabulary size for both languages after tokenizer (around 15,178 Russian tokens and a around 8k English tokens)
 - `d_k` - part of `d_model` seen by each head (`d_model / h`)
 
 
@@ -35,7 +35,7 @@
 - `a_model_manual/model.py` - assemble the model in one class (`see Transformer.__init__()`)
 
 
-### Dataset management
+### Dataset building
 - get_ds(config) 
   - ds_raw = load_dataset (from haggingface.datasets) - ('opus_books', 'en-ru'), 17496x2
   - tokenizer_src = get_or_build_tokenizer, create tokenizer_en/ru.json
@@ -65,11 +65,11 @@
 
 #### `LayerNormalization`
 
-  In a Transformer, each block adds its output onto the residual stream (x + sublayer(...)). Stacked over many blocks, the values in each
-  token's vector can drift: some grow large, some shrink, and their scale changes during training. That causes three problems:
-  - Softmax saturates: large inputs to attention give almost one-hot weights with tiny gradients.
-  - Training gets fragile: each layer's input keeps shifting as earlier layers change, so the learning rate has to be very small.
-  - Deep stacks become unstable: values can explode or vanish.
+In a Transformer, each block adds its output onto the residual stream `(x + sublayer(...))`. Stacked over many blocks, the values in each
+token's vector can drift: some grow large, some shrink, and their scale changes during training. That causes three problems:
+- Softmax saturates: large inputs to attention give almost one-hot weights with tiny gradients.
+- Training gets fragile: each layer's input keeps shifting as earlier layers change, so the learning rate has to be very small.
+- Deep stacks become unstable: values can explode or vanish.
  
 Layer normalization resets every token's vector to a standard scale (mean 0, standard deviation 1) before each sublayer.
 Each token is normalized separately, across its own 512 features.
@@ -85,11 +85,10 @@ it wraps one sublayer, either attention or the feed-forward block, and adds a sk
 
 #### `FeedForwardBlock`
 
-position-wise feed-forward network from the paper (section 3.3).
+Position-wise feed-forward network from the paper (section 3.3).
 
-One linear layer can't learn non-linear functions. A single Linear can only rotate, scale and shift the space. Putting ReLU between
-  two of them makes the block a small neural network that can learn non-linear transformations.
-
+One linear layer can't learn non-linear functions. A single Linear can only rotate, scale and shift the space. 
+Putting ReLU between two of them makes the block a small neural network that can learn non-linear transformations.
     `FFN(x) = ReLU(x·W₁ + b₁)·W₂ + b₂`
 
 
@@ -99,12 +98,12 @@ It is the model's last step.
 Project embedding back to the whole vocab size to assigns logits.
 It's the largest single layer `512 × 15,178 + 15,178 ≈ 7.8M` parameters. That's about 28% of your whole 27.4M model, in one layer.
 
-- `vocab_size` is the target vocabulary size (tokenizer_tgt.get_vocab_size()), which is 15,178 Russian tokens. 
+- `vocab_size` is the target vocabulary size (`tokenizer_tgt.get_vocab_size()`), which is 15,178 Russian tokens. 
 - For each position, the output holds a logit score. 
 
 logits are used everywhere:
   - Training: CrossEntropyLoss takes the logits of shape (B·S, vocab) and the label IDs of shape (B·S).
-  - Inference: greedy_decode takes the logits at the last position, out[:, -1] with shape (1, vocab), and picks argmax.
+  - Inference: greedy_decode takes the logits at the last position, `out[:, -1]` with shape `(1, vocab)`, and picks argmax.
 
 
 
@@ -120,7 +119,7 @@ logits are used everywhere:
 TBD
 
 ### Final model accembly
-Final model accembly happens in Transformer.__init__().
+Final model assembly happens in `Transformer.__init__()`.
 
 It contains:
   1. Embeddings: two InputEmbeddings, for the source and target vocabularies.

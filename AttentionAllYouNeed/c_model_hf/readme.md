@@ -1,8 +1,8 @@
 # The same transformer with HF `transformers` (MarianMTModel)
-In this example we just downloaded ready to use transformer from Hagging Face and initialized if 
-with the same hyperparameters (number of blocks etc) as in our two previous examples (see `Tranformer.__init()__`.
+In this example, we simply download a ready-to-use Transformer from Hugging Face and 
+initialize it with the same hyperparameters (number of layers, etc.) as in our two previous implementations (see `Transformer.__init__()`).
 
-In this case it becomes even more simple.
+As you can see, this makes the implementation even simpler.
 
 
 

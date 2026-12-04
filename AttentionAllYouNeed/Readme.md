@@ -1,14 +1,17 @@
-# Three options to implement transformer
-In order to better understand the difference the same model is implemented in three ways:
-- a completely manual, `a_model_manual\`
-- with PyTorch primitives, `b_model_pytorch\`
-- with Hagging Face Library `c_model_hf\`
+# Three Ways to Implement a Transformer
+To better understand how PyTorch and the Hugging Face library simplifies LLM development, 
+I implemented the same classical Transformer encoder-decoder model in three different ways:
+- Manual implementation:  `a_model_manual\`
+- Using PyTorch primitives: `b_model_pytorch\`
+- Using the Hugging Face library: `c_model_hf\`
+
+Explore each folder to learn more about the details of its implementation.
 
 
 ## Entry points
-For training: run correspondent `train_manual.py or train_pytorch.py or train_hf.py`
+For training: Run the corresponding training script: `train_manual.py or train_pytorch.py or train_hf.py`
 
-For inference (translation): a simple `inference.py` , a model and greedy/beam search are run all together in main method.
+For inference (translation): run `inference.py`; a model type and greedy/beam search are run all together in main method.
 
 
 ## Option A: 'Attention is all you need': manual replication
@@ -17,7 +20,7 @@ Encoder-decoded architecture for language translation.
 Training is based on 2-language data and train a foundational transformer on generative settings.
 
 Manually implemented everything from scratch (except tokenizer):
-- elementory layers: InputEmbeddings, PositionalEncoding, MultiHeadAttentionBlock, LayerNormalization, ResidualConnection, ProjectionLayer, FeedForwardBlock
+- elementary layers: InputEmbeddings, PositionalEncoding, MultiHeadAttentionBlock, LayerNormalization, ResidualConnection, ProjectionLayer, FeedForwardBlock
 - large blocks: `EncoderBlock` and `Encoder` / `DecoderBlock` and `Decoder`
 
 Also, training and inference scripts are provided.
@@ -26,8 +29,8 @@ Also, training and inference scripts are provided.
 
 
 ## Option B: with PyTorch primitives
-Once general principle is clear we can abandon manual implementation of blocks like attention and use lower-level blocks instead: 
-nn.TransformerEncoderLayer / nn.TransformerEncoder and nn.TransformerDecoderLayer / nn.TransformerDecoder etc.
+Once the general principles are clear, we can move away from manually implementing individual building blocks, 
+such as attention, and use higher-level PyTorch modules instead: nn.TransformerEncoderLayer / nn.TransformerEncoder and nn.TransformerDecoderLayer / nn.TransformerDecoder etc.
 
 Token embeddings, positional encoding and the output projection still have to be added separately.
 
