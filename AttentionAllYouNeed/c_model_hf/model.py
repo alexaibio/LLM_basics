@@ -13,7 +13,7 @@ PAD_IDX, SOS_IDX, EOS_IDX = 1, 2, 3
 class Transformer(MarianMTModel):
     def __init__(self, config: dict, src_vocab_size: int, tgt_vocab_size: int) -> None:
         # One vocab size for both sides: Marian in transformers 4.x has bugs with different sizes
-        # (the decoder embedding and beam search use the encoder's size). Our tokenizers stay separate;
+        # (the decoder embedding and beam search use the encoder's size). The tokenizers stay separate;
         # with ru (15178) > en (8811) the encoder embedding just has unused rows, the output layer is exactly ru.
         vocab_size = max(src_vocab_size, tgt_vocab_size)
 
@@ -21,7 +21,7 @@ class Transformer(MarianMTModel):
             vocab_size=vocab_size,
             decoder_vocab_size=vocab_size,
             share_encoder_decoder_embeddings=False,   # separate en / ru embeddings, like a/b
-            tie_word_embeddings=False,                # separate output layer, like a/b
+            tie_word_embeddings=False,    # weight tying: off; separate output layer, like a/b; the paper's version is True
             d_model=config['d_model'],
             encoder_layers=config['N'],
             decoder_layers=config['N'],
