@@ -1,27 +1,34 @@
 # Replicate the same transformer with PyTorch primitives
+Instead of manual implementation we can use the built-in blocks of torch.nn:
 
-torch.nn has
 ```doctest
-  ┌─────────────────────────────┬─────────────────────────────────────────────────────────────────────────────────────────┐
-  │         your class          │                                        built-in                                         │
-  ├─────────────────────────────┼─────────────────────────────────────────────────────────────────────────────────────────┤
-  │ MultiHeadAttentionBlock     │ nn.MultiheadAttention, or F.scaled_dot_product_attention for just the attention formula │
-  ├─────────────────────────────┼─────────────────────────────────────────────────────────────────────────────────────────┤
-  │ EncoderBlock / DecoderBlock │ nn.TransformerEncoderLayer / nn.TransformerDecoderLayer                                 │
-  ├─────────────────────────────┼─────────────────────────────────────────────────────────────────────────────────────────┤
-  │ Encoder / Decoder           │ nn.TransformerEncoder / nn.TransformerDecoder                                           │
-  ├─────────────────────────────┼─────────────────────────────────────────────────────────────────────────────────────────┤
-  │ the whole encoder–decoder   │ nn.Transformer                                                                          │
-  ├─────────────────────────────┼─────────────────────────────────────────────────────────────────────────────────────────┤
-  │ NormalizationLayer          │ nn.LayerNorm                                                                            │
-  └─────────────────────────────┴─────────────────────────────────────────────────────────────────────────────────────────┘
+  ┌─────────────────────────────┬─────────────────────────────────────────────────────────────┐
+  │   manual implementation     │                       built-in                              │
+  ├─────────────────────────────┼─────────────────────────────────────────────────────────────┤
+  │ MultiHeadAttentionBlock     │ nn.MultiheadAttention, or F.scaled_dot_product_attention    │
+  ├─────────────────────────────┼─────────────────────────────────────────────────────────────┤
+  │ EncoderBlock / DecoderBlock │ nn.TransformerEncoderLayer / nn.TransformerDecoderLayer     │
+  ├─────────────────────────────┼─────────────────────────────────────────────────────────────┤
+  │ Encoder / Decoder           │ nn.TransformerEncoder / nn.TransformerDecoder               │
+  ├─────────────────────────────┼─────────────────────────────────────────────────────────────┤
+  │ the whole encoder–decoder   │ nn.Transformer                                              │
+  ├─────────────────────────────┼─────────────────────────────────────────────────────────────┤
+  │ NormalizationLayer          │ nn.LayerNorm                                                │
+  └─────────────────────────────┴─────────────────────────────────── ─────────────────────────┘
 ```
 
-So no need to write it all manually except in learning purposes
+## New mask convention
+Note, that in pytorch masks convention is diferent in the PyTorch:
+- True = blocked, False = allowed        (a_model_manual: 1 = allowed, 0 = blocked)
+- key padding masks (B, S): True where the token is [PAD]
+- causal mask (L, L):       True above the diagonal (future positions)
 
-  Things that differ from manual code:
-  - Masks use the opposite meaning: in PyTorch, `True` means blocked, while in our code 1 means allowed. You'd pass src_key_padding_mask and
-    tgt_mask (built with nn.Transformer.generate_square_subsequent_mask(S)).
-  - Pass `batch_first=True`. Otherwise it expects (S, B, d).
-  - Pass `norm_first=True` to match your pre-norm layout. The default is the paper's post-norm.
+
+## What is gone
+
+You can notice that you dont have to implement many things now: 
+- almost all `layers` are gone (except PositionalEncoding and input embedding).
+- `blocks` are gone because of nn.TransformerEncoder / nn.TransformerDecoder
+
+
 

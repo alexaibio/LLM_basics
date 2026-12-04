@@ -1,16 +1,41 @@
+# Complete Transformer manual implementation
+
+## Table of contents
+- [Model](#model)
+  - [Variables](#variables)
+  - [Main blocks](#main-blocks)
+  - [Dataset management](#dataset-management)
+  - [Elementary Layers](#elementary-layers)
+    - [`InputEmbeddings`](#inputembeddings)
+    - [`PositionalEncoding`](#positionalencoding)
+    - [`MultiHeadAttentionBlock`](#multiheadattentionblock)
+    - [`LayerNormalization`](#layernormalization)
+    - [`ResidualConnection`](#residualconnection)
+    - [`FeedForwardBlock`](#feedforwardblock)
+    - [`ProjectionLayer`](#projectionlayer)
+  - [Model's Blocks](#models-blocks)
+    - [`EncoderBlock` and `Encoder`](#encoderblock-and-encoder)
+    - [`DecoderBlock` and `Decoder`](#decoderblock-and-decoder)
+  - [Final model accembly](#final-model-accembly)
+- [Training](#training)
+- [Inference](#inference)
+
+## Model
+### Variables
+- `d_model` - embeddings size
+- `h` - number of head of attention
+- `vocab_size` - vocabulary size for both languages (around 15,178 Russian tokens and a bit smaller amount for English tokens)
+- `d_k` - part of `d_model` seen by each head (`d_model / h`)
 
 
-## Variables
-- d_model - embeddings size
-- h - number of head of attention
+### Main blocks
+- `dataset/` - build an appropriate dataset for training
+- `a_model_manual/layers.py`  - elementary layes
+- `a_model_manual/blocks.py`  - large blicks like Encoder and Decoder
+- `a_model_manual/model.py` - assemble the model in one class (`see Transformer.__init__()`)
 
 
-## Main blocks
-- `data_process/` - build an appropriate dataset for training
-- `model/model.py` - low level PyTorch Transformer implementation
-
-
-## Dataset
+### Dataset management
 - get_ds(config) 
   - ds_raw = load_dataset (from haggingface.datasets) - ('opus_books', 'en-ru'), 17496x2
   - tokenizer_src = get_or_build_tokenizer, create tokenizer_en/ru.json
@@ -19,26 +44,26 @@
   - return train_dataloader, val_dataloader, tokenizer_src, tokenizer_tgt
 
 
-## Simple Layers
+### Elementary Layers
 
-### `InputEmbeddings`
+#### `InputEmbeddings`
 - Learns embedding and places them into lookup table
 - input x: indexes by which you can retrieve embedding `(batch, seq_len)`
 - output of number of embedding with size d_model (`batch, seq_len, d_model)`
 
 
-### `PositionalEncoding`
+#### `PositionalEncoding`
 - we need to add to each word embedding information about its position in the sentence
 - for that we build a vector of `d_model` size which carry positional information and add it to our embedding
 - input x /output: `(batch, seq_len, d_model)`
 
 
-### `MultiHeadAttentionBlock`
+#### `MultiHeadAttentionBlock`
 - input: q, k, v, mask
 - output: embeddings for each wors (batch, seq_len, d_model)
 
 
-### `LayerNormalization`
+#### `LayerNormalization`
 
   In a Transformer, each block adds its output onto the residual stream (x + sublayer(...)). Stacked over many blocks, the values in each
   token's vector can drift: some grow large, some shrink, and their scale changes during training. That causes three problems:
@@ -50,7 +75,7 @@ Layer normalization resets every token's vector to a standard scale (mean 0, sta
 Each token is normalized separately, across its own 512 features.
 
 
-### `ResidualConnection`
+#### `ResidualConnection`
 
 Inside each Attention block we use SkipConnections: we skip attention layer and add input to output of attention
 it wraps one sublayer, either attention or the feed-forward block, and adds a skip path around it
@@ -58,7 +83,7 @@ it wraps one sublayer, either attention or the feed-forward block, and adds a sk
 - output: x;            x: (B, seq_len, d_model)
 
 
-### `FeedForwardBlock`
+#### `FeedForwardBlock`
 
 position-wise feed-forward network from the paper (section 3.3).
 
@@ -68,7 +93,7 @@ One linear layer can't learn non-linear functions. A single Linear can only rota
     `FFN(x) = ReLU(x·W₁ + b₁)·W₂ + b₂`
 
 
-### `ProjectionLayer`
+#### `ProjectionLayer`
 
 It is the model's last step.
 Project embedding back to the whole vocab size to assigns logits.
@@ -83,25 +108,21 @@ logits are used everywhere:
 
 
 
-## Model's Blocks
+### Model's Blocks
 
-### `EncoderBlock` and `Encoder` 
-
+#### `EncoderBlock` and `Encoder`
 - EncoderBlock: One block equals two sublayers (self-attention+Feed Forward), each wrapped in a ResidualConnection
 - Encoder: Run N  EncoderBlocks with residial connections
 
 
 
-### `DecoderBlock` and `Decoder`
+#### `DecoderBlock` and `Decoder`
 TBD
 
-### Finally: `Transformer` and `build_transformer`
- Transformer doesn't build anything itself. Its __init__ only stores parts that have already been built.
- The classes say what the model is, and the function says how to assemble one.
+### Final model accembly
+Final model accembly happens in Transformer.__init__().
 
- Transformer(encoder, decoder, src_embed, tgt_embed, src_pos, tgt_pos, projection_layer)
-
-  Something has to create those seven parts, and that's build_transformer's job:
+It contains:
   1. Embeddings: two InputEmbeddings, for the source and target vocabularies.
   2. Positional encodings: two PositionalEncodings.
   3. Encoder: N encoder blocks, each with its own attention and feed-forward modules, in an nn.ModuleList.
