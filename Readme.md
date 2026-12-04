@@ -33,6 +33,15 @@ To run a tensorboard:
 tensorboard --logdir AttentionAllYouNeed/runs
 ```
 
+References:
+- https://www.youtube.com/watch?v=ISNdQcPhsts
+- https://github.com/hkproj/pytorch-transformer
+- Vaswani etal, 2017. Attention is all you need. Advances in Neural Information Processing Systems, 30, 5998–6008.
+- https://nlp.seas.harvard.edu/2018/04/03/attention.html
+
+
+
+
 ## VLM: Video Language Model (PaliGemma)
 References:
 - visual transformer - https://arxiv.org/pdf/2010.11929

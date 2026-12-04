@@ -10,11 +10,6 @@ In order to better understand the difference  I implemented the same model in th
 Encoder-decoded architecture for language translation.
 Based on 2-language data train a foundational transformer on generative settings.
 
-References: 
-- https://www.youtube.com/watch?v=ISNdQcPhsts
-- https://github.com/hkproj/pytorch-transformer
-- Vaswani etal, 2017. Attention is all you need. Advances in Neural Information Processing Systems, 30, 5998–6008.
-- https://nlp.seas.harvard.edu/2018/04/03/attention.html
 
 
 
@@ -35,6 +30,9 @@ nn.Transformer is convenient for classic encoder–decoder tasks such as transla
 write their own blocks (RoPE, RMSNorm, SwiGLU, KV cache), often on top of F.scaled_dot_product_attention.
 
 Here is where b_model_pytorch replaces your manual code with PyTorch built-ins:
+
+```doctest
+
 
   ┌─────┬────────────────────────────────────────┬───────────────────────────────────────────────────────┐
   │  #  │          Manual (a_model_manual)       │               PyTorch (b_model_pytorch)               │
@@ -58,7 +56,7 @@ Here is where b_model_pytorch replaces your manual code with PyTorch built-ins:
   │ 8   │ ProjectionLayer                        │ nn.Linear                                             │
   └─────┴────────────────────────────────────────┴───────────────────────────────────────────────────────┘
 
-       
+```       
 
 ## Option C:
 Load the model from HF without weights, so it is possible to train it from the scratch.
