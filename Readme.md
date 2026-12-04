@@ -12,17 +12,20 @@ uv sync
 
 Activate `source .venv/bin/activate` if you use it in terminal
 
-## Attention All You Need
+## Attention is All You Need
 Implementation of famous 2017 articles, a Transformer Encoder-Decoder architechure for machine translation.
 
-Based on Umar Jamil's video: https://www.youtube.com/watch?v=ISNdQcPhsts
-and his github: https://github.com/hkproj/pytorch-transformer
+It is implemented in three flavours:
+- pure manual implementation, including multi head atention
+- use pytorch primitives, like nn.MultiheadAttention and nn.TransformerEncoderLayer
+- use Hagging Face to load ready-to-use model (without weights)
 
-Run:
+
+How to Run:
 ```bash
 cd AttentionAllYouNeed
 uv run python train_manual.py
-uv run pyhton inference.py
+uv run python inference.py
 ```
 
 To run a tensorboard:
