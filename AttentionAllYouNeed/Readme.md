@@ -68,3 +68,10 @@ Here is where b_model_pytorch replaces our manual code with PyTorch built-ins:
 
 ## Option C:
 Load the model from HF without weights, so it is possible to train it from the scratch.
+
+
+# References
+- https://www.youtube.com/watch?v=ISNdQcPhsts
+- https://github.com/hkproj/pytorch-transformer
+- Vaswani etal, 2017. Attention is all you need. Advances in Neural Information Processing Systems, 30, 5998–6008.
+- https://nlp.seas.harvard.edu/2018/04/03/attention.html
