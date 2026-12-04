@@ -141,6 +141,7 @@ if __name__ == "__main__":
     translate(test_sentence, model_type="manual", method="beam")
 
     translate(test_sentence, model_type="pytorch", method="greedy")
+    translate(test_sentence, model_type="pytorch", method="beam")
 
     translate(test_sentence, model_type="hf", method="greedy")
     translate(test_sentence, model_type="hf", method="beam")

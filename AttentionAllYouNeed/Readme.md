@@ -5,6 +5,11 @@ In order to better understand the difference the same model is implemented in th
 - with Hagging Face Library `c_model_hf\`
 
 
+## Entry points
+For training: run correspondent `train_manual.py or train_pytorch.py or train_hf.py`
+
+For inference (translation): a simple `inference.py` , a model and greedy/beam search are run all together in main method.
+
 
 ## Option A: 'Attention is all you need': manual replication
 Encoder-decoded architecture for language translation.
